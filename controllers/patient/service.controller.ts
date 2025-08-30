@@ -1223,3 +1223,42 @@ export const AllPharmacy = async (
 
 
 
+
+//Hospital services
+export const AllHospital = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const cacheKey = "all_hospital_services";
+
+    // ✅ Check Redis first
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.status(200).json({
+        success: true,
+        service: JSON.parse(cached),
+        cached: true,
+      });
+    }
+
+    // 🔎 Fetch from DB
+    const service = await HospitalService.find();
+
+    if (!service || service.length === 0) {
+      return next(new ErrorHandler("Service not found", 404));
+    }
+
+    // 💾 Store in Redis for 4 hours
+    await redis.set(cacheKey, JSON.stringify(service), "EX", 60 * 20); //20mint
+
+    res.status(200).json({ success: true, service, cached: false });
+  } catch (error: any) {
+    return next(new ErrorHandler(error.message, 500));
+  }
+};
+
+
+
+
